@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, User, AlertCircle } from 'lucide-react'
-import type { Quiz } from '@/lib/types'
+import type { Quiz, QuestionType } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
 import { QuizPlaybackProvider, useQuizPlayback } from '@/context/QuizPlaybackContext'
 
@@ -21,6 +21,7 @@ interface SafeQuestion {
   text: string
   order_index: number
   contributed_by: string | null
+  question_type: QuestionType
   options?: SafeOption[]
 }
 
@@ -45,19 +46,28 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
     playbackState,
     currentQIndex,
     answers,
+    typedAnswers,
     error: evalError,
     selectAnswer,
+    setTypedAnswer,
     advanceQuestion,
     finalize,
   } = useQuizPlayback()
 
   const totalQuestions = questions.length
   const currentQuestion = questions[currentQIndex]
+  const qt: QuestionType = currentQuestion?.question_type ?? 'mcq'
+
   const selectedOptionId = answers[currentQuestion?.id ?? ''] ?? null
+  const typedText       = typedAnswers[currentQuestion?.id ?? ''] ?? ''
+
+  const hasAnswer =
+    qt === 'fill_blank'
+      ? typedText.trim().length > 0
+      : selectedOptionId !== null
 
   const [timeLeft, setTimeLeft] = useState(quiz.time_per_question)
 
-  // Reset timer each time the question changes
   useEffect(() => {
     setTimeLeft(quiz.time_per_question)
   }, [currentQIndex, quiz.time_per_question])
@@ -65,49 +75,48 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
   const handleNext = useCallback(async () => {
     if (playbackState === 'SYNCING') return
 
-    // Persist this answer to user_answers. is_correct is intentionally omitted;
-    // the evaluate route sets it correctly server-side after submission.
     if (currentQuestion) {
-      await supabase.from('user_answers').insert({
-        attempt_id: attemptId,
-        question_id: currentQuestion.id,
-        selected_option_id: selectedOptionId ?? null,
-      })
+      if (qt === 'fill_blank') {
+        await supabase.from('user_answers').insert({
+          attempt_id: attemptId,
+          question_id: currentQuestion.id,
+          selected_option_id: null,
+          typed_answer: typedText.trim() || null,
+        })
+      } else {
+        await supabase.from('user_answers').insert({
+          attempt_id: attemptId,
+          question_id: currentQuestion.id,
+          selected_option_id: selectedOptionId ?? null,
+        })
+      }
     }
 
     if (currentQIndex === totalQuestions - 1) {
       const result = await finalize(attemptId, totalQuestions)
-      if (result) {
-        router.push(`/results/${attemptId}`)
-      }
+      if (result) router.push(`/results/${attemptId}`)
     } else {
       advanceQuestion()
     }
   }, [
-    playbackState, currentQuestion, currentQIndex, totalQuestions,
-    attemptId, selectedOptionId, supabase, finalize, advanceQuestion, router,
+    playbackState, currentQuestion, qt, currentQIndex, totalQuestions,
+    attemptId, selectedOptionId, typedText, supabase, finalize, advanceQuestion, router,
   ])
 
-  // Countdown — auto-advances when it hits 0
   useEffect(() => {
-    if (timeLeft <= 0) {
-      handleNext()
-      return
-    }
+    if (timeLeft <= 0) { handleNext(); return }
     const id = setInterval(() => setTimeLeft((t) => (t > 0 ? t - 1 : 0)), 1000)
     return () => clearInterval(id)
   }, [timeLeft, handleNext])
 
   const progressPercent = ((currentQIndex + 1) / totalQuestions) * 100
-  const timerPercent = (timeLeft / quiz.time_per_question) * 100
-  const redThreshold = Math.ceil(quiz.time_per_question * 0.125)
+  const timerPercent    = (timeLeft / quiz.time_per_question) * 100
+  const redThreshold    = Math.ceil(quiz.time_per_question * 0.125)
   const orangeThreshold = Math.ceil(quiz.time_per_question * 0.25)
   const timerColor =
-    timeLeft <= redThreshold
-      ? 'text-red-500'
-      : timeLeft <= orangeThreshold
-      ? 'text-orange-400'
-      : 'text-primary'
+    timeLeft <= redThreshold  ? 'text-red-500'   :
+    timeLeft <= orangeThreshold ? 'text-orange-400' :
+    'text-primary'
 
   const isSubmitting = playbackState === 'SYNCING'
 
@@ -123,10 +132,8 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
 
       {/* Header */}
       <div className="px-6 pt-8 pb-4 flex items-center">
-        <button
-          onClick={() => router.back()}
-          className="p-2 -ml-2 rounded-full hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
-        >
+        <button onClick={() => router.back()}
+          className="p-2 -ml-2 rounded-full hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors">
           <ChevronLeft className="w-6 h-6 text-slate-800 dark:text-slate-100" />
         </button>
         <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 ml-2 truncate">
@@ -156,22 +163,11 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
           {/* Circular Timer */}
           <div className="relative w-16 h-16 flex items-center justify-center flex-shrink-0">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-gray-100 dark:text-slate-700"
-                strokeWidth="3"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className={`${timerColor} transition-all duration-1000 ease-linear`}
-                strokeWidth="3"
-                strokeDasharray={`${timerPercent}, 100`}
-                stroke="currentColor"
-                fill="none"
-                strokeLinecap="round"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
+              <path className="text-gray-100 dark:text-slate-700" strokeWidth="3" stroke="currentColor" fill="none"
+                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              <path className={`${timerColor} transition-all duration-1000 ease-linear`} strokeWidth="3"
+                strokeDasharray={`${timerPercent}, 100`} stroke="currentColor" fill="none" strokeLinecap="round"
+                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
             </svg>
             <div className={`absolute text-xs font-bold tabular-nums ${timerColor}`}>
               {formatTime(timeLeft)}
@@ -222,57 +218,80 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
           </div>
         )}
 
-        {/* Options */}
-        <div className="space-y-3 mb-8">
-          {(currentQuestion?.options ?? [])
-            .sort((a, b) => a.option_label.localeCompare(b.option_label))
-            .map((opt) => {
-              const isSelected = selectedOptionId === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  onClick={() => selectAnswer(currentQuestion.id, opt.id)}
-                  disabled={isSubmitting}
-                  className={`w-full flex items-center p-4 rounded-2xl border-2 transition-all duration-200 text-left ${
-                    isSelected
-                      ? 'border-primary bg-violet-50 dark:bg-violet-950/40 shadow-sm'
-                      : 'border-transparent bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700'
-                  }`}
-                >
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold mr-4 flex-shrink-0 transition-colors ${
-                      isSelected
-                        ? 'bg-primary text-white'
-                        : 'bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-400 shadow-sm'
-                    }`}
-                  >
-                    {opt.option_label}
-                  </div>
-                  <span
-                    className={`font-semibold ${
-                      isSelected ? 'text-primary' : 'text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {opt.text}
-                  </span>
-                </button>
-              )
-            })}
+        {/* Answer area — varies by question type */}
+        <div className="mb-8">
+          {(qt === 'mcq' || qt === 'true_false') && (
+            <div className="space-y-3">
+              {(currentQuestion?.options ?? [])
+                .sort((a, b) => a.option_label.localeCompare(b.option_label))
+                .map((opt) => {
+                  const isSelected = selectedOptionId === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      onClick={() => selectAnswer(currentQuestion.id, opt.id)}
+                      disabled={isSubmitting}
+                      className={`w-full flex items-center p-4 rounded-2xl border-2 transition-all duration-200 text-left ${
+                        isSelected
+                          ? 'border-primary bg-violet-50 dark:bg-violet-950/40 shadow-sm'
+                          : 'border-transparent bg-gray-50 dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold mr-4 flex-shrink-0 transition-colors ${
+                        isSelected
+                          ? 'bg-primary text-white'
+                          : 'bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-400 shadow-sm'
+                      }`}>
+                        {opt.option_label.toUpperCase()}
+                      </div>
+                      <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-slate-700 dark:text-slate-200'}`}>
+                        {opt.text}
+                      </span>
+                    </button>
+                  )
+                })}
+            </div>
+          )}
+
+          {qt === 'fill_blank' && (
+            <div>
+              <label className="block text-sm font-semibold text-slate-500 dark:text-slate-400 mb-3">
+                Type your answer below
+              </label>
+              <input
+                type="text"
+                value={typedText}
+                onChange={(e) => setTypedAnswer(currentQuestion.id, e.target.value)}
+                disabled={isSubmitting}
+                autoFocus
+                className="w-full px-5 py-4 rounded-2xl border-2 border-primary/30 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-base font-semibold focus:ring-2 focus:ring-primary focus:outline-none focus:border-primary transition-colors placeholder:text-slate-300 dark:placeholder:text-slate-600"
+                placeholder="Your answer…"
+              />
+            </div>
+          )}
+
+          {qt === 'match_column' && (
+            <div className="bg-purple-50 dark:bg-violet-950/30 border border-purple-100 rounded-2xl p-5 text-center">
+              <p className="text-slate-500 font-medium text-sm">
+                Match-the-column interactive UI coming soon.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Next / Finish Button */}
         <div className="mt-auto pb-8">
           <button
             onClick={handleNext}
-            disabled={!selectedOptionId || isSubmitting}
+            disabled={!hasAnswer || isSubmitting}
             className={`w-full py-4 rounded-2xl font-bold text-lg transition-all ${
-              selectedOptionId && !isSubmitting
+              hasAnswer && !isSubmitting
                 ? 'bg-primary text-white shadow-soft hover:bg-primaryHover active:scale-[0.98]'
                 : 'bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed'
             }`}
           >
             {isSubmitting
-              ? 'Saving...'
+              ? 'Saving…'
               : currentQIndex === totalQuestions - 1
               ? 'Finish'
               : 'Next'}

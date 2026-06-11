@@ -66,6 +66,12 @@ export default async function QuizPage({
     orderedQuestions = questions ?? []
   }
 
+  // Anti-cheat: strip options from fill_blank questions so the correct answer
+  // text is never sent to the client. The evaluate route validates server-side.
+  orderedQuestions = orderedQuestions.map((q: any) =>
+    q.question_type === 'fill_blank' ? { ...q, options: [] } : q
+  )
+
   return (
     <QuizClient
       quiz={quiz}
