@@ -1,14 +1,29 @@
 'use client'
 
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Gem } from 'lucide-react'
+import { Gem, CheckCircle2, XCircle, Lightbulb, BookOpen, ChevronDown } from 'lucide-react'
 import Image from 'next/image'
-import type { QuizAttempt, Profile } from '@/lib/types'
+import type { QuizAttempt, Profile, QuestionType } from '@/lib/types'
+import QuestionText from '@/components/QuestionText'
+
+export interface ReviewItem {
+  questionId: string
+  text: string
+  questionType: QuestionType
+  explanation: string | null
+  isCorrect: boolean
+  typedAnswer: string | null
+  selectedOptionId: string | null
+  options: { id: string; text: string; isCorrect: boolean }[]
+  correctAnswerText: string
+}
 
 interface Props {
   attempt: QuizAttempt
   profile: Profile | null
+  review?: ReviewItem[]
 }
 
 function StarIcon({ className }: { className?: string }) {
@@ -19,8 +34,10 @@ function StarIcon({ className }: { className?: string }) {
   )
 }
 
-export default function ResultsClient({ attempt, profile }: Props) {
+export default function ResultsClient({ attempt, profile, review = [] }: Props) {
   const router = useRouter()
+  const [showReview, setShowReview] = useState(false)
+  const wrongCount = review.filter((r) => !r.isCorrect).length
   const score = attempt.score ?? 0
   const total = attempt.total_questions ?? 0
   const pointsEarned = attempt.points_earned ?? 0
@@ -44,7 +61,7 @@ export default function ResultsClient({ attempt, profile }: Props) {
   }
 
   return (
-    <div className="min-h-full bg-white flex flex-col relative overflow-hidden">
+    <div className="min-h-full bg-white flex flex-col relative">
       {/* Decorative elements */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <StarIcon className="absolute top-24 left-12 w-6 h-6 text-pink-300" />
@@ -138,6 +155,23 @@ export default function ResultsClient({ attempt, profile }: Props) {
           transition={{ delay: 0.6, duration: 0.5 }}
           className="w-full mt-8 space-y-3"
         >
+          {review.length > 0 && (
+            <button
+              onClick={() => setShowReview((s) => !s)}
+              className="w-full bg-violet-50 text-primary py-4 rounded-2xl font-bold text-lg border border-primary/20 hover:bg-violet-100 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <BookOpen className="w-5 h-5" />
+              {showReview ? 'Hide Review' : 'Review & Learn'}
+              {wrongCount > 0 && !showReview && (
+                <span className="text-xs font-bold bg-red-100 text-red-600 px-2 py-0.5 rounded-full">
+                  {wrongCount} to learn
+                </span>
+              )}
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${showReview ? 'rotate-180' : ''}`}
+              />
+            </button>
+          )}
           <button
             onClick={() => router.push('/quizzes')}
             className="w-full bg-primary text-white py-4 rounded-2xl font-bold text-lg shadow-soft hover:bg-primaryHover active:scale-[0.98] transition-all"
@@ -152,6 +186,76 @@ export default function ResultsClient({ attempt, profile }: Props) {
           </button>
         </motion.div>
       </div>
+
+      {/* Review & Learn — teaches the concept, especially on wrong answers */}
+      {showReview && review.length > 0 && (
+        <div className="px-5 pb-10 z-10 space-y-4">
+          <div className="flex items-center gap-2 mb-1">
+            <BookOpen className="w-5 h-5 text-primary" />
+            <h3 className="text-lg font-bold text-primary">Review &amp; Learn</h3>
+          </div>
+          {review.map((item, idx) => (
+            <div
+              key={item.questionId}
+              className={`rounded-2xl border p-4 ${
+                item.isCorrect ? 'border-green-100 bg-green-50/40' : 'border-red-100 bg-red-50/40'
+              }`}
+            >
+              <div className="flex items-start gap-2 mb-3">
+                <span className="text-xs font-bold text-slate-400 mt-0.5">Q{idx + 1}</span>
+                {item.isCorrect ? (
+                  <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                ) : (
+                  <XCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                )}
+                <QuestionText text={item.text} className="flex-1 min-w-0 font-semibold text-slate-800 text-sm leading-snug" />
+              </div>
+
+              {/* Options for mcq / true_false */}
+              {item.questionType !== 'fill_blank' && (
+                <div className="space-y-1.5 mb-3">
+                  {item.options.map((o) => {
+                    const isSelected = o.id === item.selectedOptionId
+                    const base = 'text-sm px-3 py-2 rounded-lg flex items-center justify-between gap-2'
+                    let cls = 'bg-white text-slate-600 border border-gray-100'
+                    if (o.isCorrect) cls = 'bg-green-100 text-green-800 border border-green-200 font-semibold'
+                    else if (isSelected) cls = 'bg-red-100 text-red-700 border border-red-200 font-semibold'
+                    return (
+                      <div key={o.id} className={`${base} ${cls}`}>
+                        <span className="whitespace-pre-wrap">{o.text}</span>
+                        {o.isCorrect && <span className="text-xs font-bold">✓ Correct</span>}
+                        {!o.isCorrect && isSelected && <span className="text-xs font-bold">Your answer</span>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* Fill-blank: show typed vs accepted */}
+              {item.questionType === 'fill_blank' && (
+                <div className="space-y-1.5 mb-3 text-sm">
+                  <div className="px-3 py-2 rounded-lg bg-white border border-gray-100 text-slate-600">
+                    <span className="text-xs font-bold text-slate-400">You typed: </span>
+                    {item.typedAnswer || <span className="italic text-slate-300">(blank)</span>}
+                  </div>
+                  <div className="px-3 py-2 rounded-lg bg-green-100 border border-green-200 text-green-800 font-semibold">
+                    <span className="text-xs font-bold">Accepted: </span>
+                    {item.correctAnswerText}
+                  </div>
+                </div>
+              )}
+
+              {/* Teaching explanation */}
+              {item.explanation && (
+                <div className="flex items-start gap-2 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2.5">
+                  <Lightbulb className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                  <QuestionText text={item.explanation} className="flex-1 min-w-0 text-xs text-amber-900 leading-relaxed" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

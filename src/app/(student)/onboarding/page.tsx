@@ -8,22 +8,22 @@ import { Brain, Trophy, Gem, ChevronRight } from 'lucide-react'
 const slides = [
   {
     id: 1,
-    title: 'Agent Factory Ready',
-    description: 'Practice with real exam questions from the GIAIC Agent Factory and AI-Native Development curriculum.',
+    title: 'Exam Ready',
+    description: 'Practice with real exam-style questions and timed quizzes.',
     icon: Brain,
     color: 'bg-violet-100 text-violet-600',
   },
   {
     id: 2,
     title: 'Compete with Peers',
-    description: 'Climb the leaderboard alongside fellow GIAIC students and prove your knowledge.',
+    description: 'Climb the leaderboard alongside your classmates and prove your knowledge.',
     icon: Trophy,
     color: 'bg-pink-100 text-pink-600',
   },
   {
     id: 3,
     title: 'Track Your Progress',
-    description: 'Earn points for every correct answer and measure how well you understand AI-Native development.',
+    description: 'Earn points for every correct answer and see which topics you have mastered.',
     icon: Gem,
     color: 'bg-blue-100 text-blue-600',
   },

@@ -42,12 +42,14 @@ export default async function QuizPage({
   // Anti-cheat: select only the fields the client needs; is_correct is intentionally excluded.
   // The evaluate API route fetches correct answers server-side after submission.
   const SAFE_OPTIONS_SELECT = 'id, text, option_label'
+  // Explicit columns: students are not granted read access to questions.explanation.
+  const SAFE_QUESTION_SELECT = 'id, text, order_index, contributed_by, question_type, difficulty'
 
   if (attempt.question_ids && attempt.question_ids.length > 0) {
     // Load exactly the shuffled subset stored in the attempt
     const { data: questions } = await supabase
       .from('questions')
-      .select(`*, options(${SAFE_OPTIONS_SELECT})`)
+      .select(`${SAFE_QUESTION_SELECT}, options(${SAFE_OPTIONS_SELECT})`)
       .in('id', attempt.question_ids)
 
     // Restore the original shuffled order
@@ -59,7 +61,7 @@ export default async function QuizPage({
     // Fallback for old attempts without stored question_ids
     const { data: questions } = await supabase
       .from('questions')
-      .select(`*, options(${SAFE_OPTIONS_SELECT})`)
+      .select(`${SAFE_QUESTION_SELECT}, options(${SAFE_OPTIONS_SELECT})`)
       .eq('quiz_id', params.id)
       .order('order_index')
 

@@ -249,7 +249,7 @@ export default function QuizEditorClient({ quiz, categories, isNew }: Props) {
         const { data: qData, error: qErr } = await supabase
           .from('questions')
           .insert({ quiz_id: quizId!, text: q.text, contributed_by: q.contributed_by.trim() || null, order_index: i, difficulty: q.difficulty || null, question_type: q.question_type })
-          .select().single()
+          .select('id').single()
         if (qErr || !qData) continue
         questionId = qData.id
       } else {

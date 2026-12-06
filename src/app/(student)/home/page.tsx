@@ -10,7 +10,7 @@ export default async function HomePage() {
 
   if (!user) redirect('/login')
 
-  const [{ data: profile }, { data: categories }, { data: quizzes }, { data: recentAttempts }] =
+  const [{ data: profile }, { data: categories }, { data: quizzes }, { data: recentAttempts }, { data: completed }] =
     await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).single(),
       supabase.from('categories').select('*').limit(6),
@@ -22,11 +22,15 @@ export default async function HomePage() {
         .limit(5),
       supabase
         .from('quiz_attempts')
-        .select('*, quiz:quizzes(title, category:categories(icon, color))')
+        .select('*, quiz:quizzes!inner(title, category:categories(icon, color))')
         .eq('user_id', user.id)
         .order('started_at', { ascending: false })
         .limit(5),
+      supabase.from('quiz_attempts').select('quiz_id').eq('user_id', user.id).eq('is_completed', true),
     ])
+
+  const retakeCountMap: Record<string, number> = {}
+  for (const a of completed ?? []) retakeCountMap[a.quiz_id] = (retakeCountMap[a.quiz_id] ?? 0) + 1
 
   return (
     <HomeClient
@@ -37,6 +41,7 @@ export default async function HomePage() {
         questions: q.questions ?? [],
       }))}
       recentAttempts={recentAttempts ?? []}
+      retakeCountMap={retakeCountMap}
     />
   )
 }

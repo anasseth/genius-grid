@@ -1,8 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { ChevronLeft, Gem } from 'lucide-react'
+import { Gem } from 'lucide-react'
 
 interface User {
   id: string
@@ -60,8 +59,6 @@ function PodiumItem({
 }
 
 export default function LeaderboardClient({ users, currentUserId, currentUserRank }: Props) {
-  const router = useRouter()
-
   const top3 = users.slice(0, 3)
   const rest = users.slice(3)
 
@@ -72,20 +69,14 @@ export default function LeaderboardClient({ users, currentUserId, currentUserRan
   return (
     <div className="min-h-full bg-appbg flex flex-col">
       {/* Header */}
-      <div className="px-6 pt-8 pb-6 flex items-center justify-between bg-primary text-white rounded-b-[2.5rem] shadow-soft relative z-10">
-        <button
-          onClick={() => router.back()}
-          className="p-2 -ml-2 rounded-full hover:bg-white/10 transition-colors"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
-        <h1 className="text-xl font-bold">Leaderboard</h1>
-        <div className="w-10" />
+      <div className="px-6 pt-8 pb-12 bg-primary text-white rounded-b-[2.5rem] shadow-soft relative z-10 text-center">
+        <h1 className="text-xl lg:text-2xl font-bold">Leaderboard</h1>
+        <p className="text-white/70 text-sm mt-1">Top students by points</p>
       </div>
 
       {/* Podium Section */}
       {top3.length >= 1 && (
-        <div className="pt-8 pb-12 px-6 flex items-end justify-center space-x-4 relative z-0 mt-[-2rem]">
+        <div className="pt-12 pb-10 px-6 flex items-end justify-center space-x-4 relative z-0">
           {podiumOrder.map((user, i) => {
             if (!user) return null
             const originalIndex = top3.findIndex((u) => u?.id === user.id)
@@ -151,7 +142,7 @@ export default function LeaderboardClient({ users, currentUserId, currentUserRan
         )}
 
         {/* Current user highlight if not in top 20 visible */}
-        {currentUserRank && !users.slice(3).find((u) => u.id === currentUserId) && top3.length >= 3 && (
+        {currentUserRank && !users.some((u) => u.id === currentUserId) && (
           <div className="mt-6 pt-4 border-t border-gray-100">
             <p className="text-xs text-slate-400 font-medium mb-3">Your position</p>
             <div className="flex items-center p-4 rounded-2xl bg-primary shadow-soft">

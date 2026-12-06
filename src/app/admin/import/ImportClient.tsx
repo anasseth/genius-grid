@@ -10,6 +10,8 @@ import {
   type QuestionValidationError,
 } from '@/lib/validations/quizImport'
 
+type ImportQuestionType = 'mcq' | 'true_false' | 'fill_blank'
+
 interface ParsedOption {
   text: string
   label: string
@@ -21,6 +23,9 @@ interface ParsedQuestion {
   contributor: string
   options: ParsedOption[]
   correctLetter: string | null
+  questionType: ImportQuestionType
+  difficulty: string | null
+  explanation: string | null
 }
 
 interface ParsedExam {
@@ -41,28 +46,62 @@ function parseExamJson(json: Record<string, unknown>, filename: string): ParsedE
     ? (json.questions as Record<string, unknown>[])
     : []
 
+  const labels = ['a', 'b', 'c', 'd', 'e', 'f']
+
   const questions: ParsedQuestion[] = rawQuestions
     .map((q) => {
       const text = ((q.question as string | undefined) || (q.text as string | undefined) || '').trim()
       if (!text) return null
 
-      const rawOptions: string[] = Array.isArray(q.options)
-        ? (q.options as string[])
-        : []
-      const labels = ['a', 'b', 'c', 'd']
-      const correctLetter = (q.correct_answer as string | undefined)?.toUpperCase() ?? null
+      const questionType = ((q.question_type as string | undefined) ?? 'mcq') as ImportQuestionType
+      const difficulty = ((q.difficulty as string | undefined) ?? '').trim() || null
+      const explanation = ((q.explanation as string | undefined) ?? '').trim() || null
+      const contributor = ((q.contributor as string | undefined) ?? '').trim()
 
-      const options: ParsedOption[] = rawOptions.slice(0, 4).map((opt, idx) => ({
-        text: stripOptionPrefix(opt),
-        label: labels[idx] ?? String.fromCharCode(97 + idx),
-        isCorrect: correctLetter ? 'ABCD'.indexOf(correctLetter) === idx : false,
-      }))
+      let options: ParsedOption[] = []
+      let correctLetter: string | null = null
+
+      if (questionType === 'fill_blank') {
+        // Accepted answers live in `answer` (string) or `answers` (string[]).
+        const accepted: string[] = Array.isArray(q.answers)
+          ? (q.answers as string[])
+          : q.answer
+          ? [q.answer as string]
+          : []
+        options = accepted
+          .map((a) => (a ?? '').trim())
+          .filter(Boolean)
+          .map((a) => ({ text: a, label: 'answer', isCorrect: true }))
+      } else if (questionType === 'true_false') {
+        // correct_answer may be a letter (A/B), a boolean, or the words true/false.
+        const ca = q.correct_answer
+        const trueIsCorrect =
+          ca === true ||
+          (typeof ca === 'string' && /^(a|true)$/i.test(ca.trim()))
+        options = [
+          { text: 'True', label: 'a', isCorrect: trueIsCorrect },
+          { text: 'False', label: 'b', isCorrect: !trueIsCorrect },
+        ]
+        correctLetter = trueIsCorrect ? 'A' : 'B'
+      } else {
+        // mcq
+        const rawOptions: string[] = Array.isArray(q.options) ? (q.options as string[]) : []
+        correctLetter = (q.correct_answer as string | undefined)?.toUpperCase() ?? null
+        options = rawOptions.slice(0, 6).map((opt, idx) => ({
+          text: stripOptionPrefix(opt),
+          label: labels[idx] ?? String.fromCharCode(97 + idx),
+          isCorrect: correctLetter ? 'ABCDEF'.indexOf(correctLetter) === idx : false,
+        }))
+      }
 
       return {
         text,
-        contributor: ((q.contributor as string | undefined) ?? '').trim(),
+        contributor,
         options,
         correctLetter,
+        questionType,
+        difficulty,
+        explanation,
       } satisfies ParsedQuestion
     })
     .filter((q): q is ParsedQuestion => q !== null)
@@ -173,9 +212,12 @@ export default function ImportClient() {
     const validQuestions = parsed.questions
       .map((q, i) => ({ q, i }))
       .filter(({ i }) => !errorIndexSet.has(i))
-      .map(({ q, i }) => ({
+      .map(({ q }) => ({
         text: q.text,
         contributed_by: q.contributor || null,
+        question_type: q.questionType,
+        difficulty: q.difficulty,
+        explanation: q.explanation,
         options: q.options.map((o) => ({
           text: o.text,
           label: o.label,
@@ -242,7 +284,7 @@ export default function ImportClient() {
               <Upload className="w-10 h-10 text-gray-300 mx-auto mb-3" />
               <p className="font-semibold text-slate-600">Click to select a JSON exam file</p>
               <p className="text-sm text-slate-400 mt-1">
-                Supports the standard GIAIC exam JSON format
+                Supports the standard exam JSON format
               </p>
             </>
           )}

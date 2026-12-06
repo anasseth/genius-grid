@@ -6,6 +6,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ChevronLeft, User, AlertCircle } from 'lucide-react'
 import type { Quiz, QuestionType } from '@/lib/types'
 import { createClient } from '@/lib/supabase/client'
+import { seededShuffle } from '@/lib/shuffle'
+import QuestionText from '@/components/QuestionText'
 import { QuizPlaybackProvider, useQuizPlayback } from '@/context/QuizPlaybackContext'
 
 // Safe client-side option type: intentionally excludes is_correct to prevent
@@ -65,6 +67,17 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
     qt === 'fill_blank'
       ? typedText.trim().length > 0
       : selectedOptionId !== null
+
+  // Render-time option order. True/False stays canonical (True then False); MCQ is
+  // shuffled deterministically per attempt+question so answer position carries no
+  // signal (defeats "always pick B" / "pick the longest"). The badge letter shown to
+  // the student is derived from display position below, NOT the stored option_label.
+  const displayedOptions =
+    qt === 'true_false'
+      ? [...(currentQuestion?.options ?? [])].sort((a, b) =>
+          a.option_label.localeCompare(b.option_label),
+        )
+      : seededShuffle(currentQuestion?.options ?? [], `${attemptId}:${currentQuestion?.id ?? ''}`)
 
   const [timeLeft, setTimeLeft] = useState(quiz.time_per_question)
 
@@ -189,9 +202,10 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
             <div className="absolute bottom-4 left-4 text-pink-200 dark:text-violet-800 -rotate-12 text-2xl font-bold">?</div>
             <div className="absolute -bottom-6 -right-6 w-24 h-24 border-4 border-pink-200 dark:border-violet-800 rounded-full opacity-50" />
             <div className="absolute -top-6 -left-6 w-20 h-20 border-4 border-pink-200 dark:border-violet-800 rounded-lg rotate-45 opacity-50" />
-            <h2 className="text-base font-bold text-slate-800 dark:text-slate-100 leading-relaxed relative z-10">
-              {currentQuestion?.text ?? ''}
-            </h2>
+            <QuestionText
+              text={currentQuestion?.text ?? ''}
+              className="text-base font-bold text-slate-800 dark:text-slate-100 leading-relaxed relative z-10"
+            />
           </motion.div>
         </AnimatePresence>
 
@@ -222,9 +236,8 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
         <div className="mb-8">
           {(qt === 'mcq' || qt === 'true_false') && (
             <div className="space-y-3">
-              {(currentQuestion?.options ?? [])
-                .sort((a, b) => a.option_label.localeCompare(b.option_label))
-                .map((opt) => {
+              {displayedOptions
+                .map((opt, idx) => {
                   const isSelected = selectedOptionId === opt.id
                   return (
                     <button
@@ -242,9 +255,9 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
                           ? 'bg-primary text-white'
                           : 'bg-white dark:bg-slate-700 text-slate-500 dark:text-slate-400 shadow-sm'
                       }`}>
-                        {opt.option_label.toUpperCase()}
+                        {String.fromCharCode(65 + idx)}
                       </div>
-                      <span className={`font-semibold ${isSelected ? 'text-primary' : 'text-slate-700 dark:text-slate-200'}`}>
+                      <span className={`font-semibold whitespace-pre-wrap ${isSelected ? 'text-primary' : 'text-slate-700 dark:text-slate-200'}`}>
                         {opt.text}
                       </span>
                     </button>
@@ -280,18 +293,23 @@ function QuizInner({ quiz, questions, attemptId }: Props) {
         </div>
 
         {/* Next / Finish Button */}
-        <div className="mt-auto pb-8">
+        {/* Sticky so it stays on screen on short laptop displays */}
+        <div className="mt-auto sticky bottom-0 z-20 -mx-6 px-6 pt-3 pb-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
           <button
             onClick={handleNext}
-            disabled={!hasAnswer || isSubmitting}
+            disabled={isSubmitting}
             className={`w-full py-4 rounded-2xl font-bold text-lg transition-all ${
-              hasAnswer && !isSubmitting
+              isSubmitting
+                ? 'bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed'
+                : hasAnswer
                 ? 'bg-primary text-white shadow-soft hover:bg-primaryHover active:scale-[0.98]'
-                : 'bg-gray-200 dark:bg-slate-700 text-gray-400 dark:text-slate-500 cursor-not-allowed'
+                : 'bg-gray-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-gray-200 active:scale-[0.98]'
             }`}
           >
             {isSubmitting
               ? 'Saving…'
+              : !hasAnswer
+              ? (currentQIndex === totalQuestions - 1 ? 'Skip & Finish' : 'Skip')
               : currentQIndex === totalQuestions - 1
               ? 'Finish'
               : 'Next'}

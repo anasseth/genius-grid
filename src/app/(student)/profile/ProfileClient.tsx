@@ -140,7 +140,7 @@ export default function ProfileClient({ profile, stats }: Props) {
               value={giaicId}
               onChange={(e) => setGiaicId(e.target.value)}
               className="block w-full pl-11 pr-4 py-3.5 bg-appbg dark:bg-slate-700 border-0 rounded-2xl text-slate-800 dark:text-slate-100 placeholder-gray-400 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-              placeholder="GIAIC ID (optional)"
+              placeholder="Student ID (optional)"
             />
           </div>
 
