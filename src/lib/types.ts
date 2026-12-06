@@ -36,12 +36,16 @@ export interface Quiz {
   questions?: Question[]
 }
 
+export type QuestionType = 'mcq' | 'true_false' | 'fill_blank' | 'match_column'
+
 export interface Question {
   id: string
   quiz_id: string
   text: string
   order_index: number
   contributed_by: string | null
+  difficulty: string | null
+  question_type: QuestionType
   created_at: string
   options?: Option[]
 }
@@ -75,6 +79,7 @@ export interface UserAnswer {
   question_id: string
   selected_option_id: string | null
   is_correct: boolean
+  typed_answer: string | null
 }
 
 export interface LeaderboardEntry {

@@ -66,7 +66,7 @@ export default function SignupPage() {
         <div className="mb-8">
           <p className="text-xs font-bold text-primary uppercase tracking-widest mb-3">Genius Grid</p>
           <h1 className="text-4xl font-bold text-slate-800 dark:text-slate-100 mb-2">Create Account</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-lg">Join GIAIC&apos;s AI knowledge platform.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-lg">Practice, compete and track your progress.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -129,7 +129,7 @@ export default function SignupPage() {
               value={giaicId}
               onChange={(e) => setGiaicId(e.target.value)}
               className="block w-full pl-12 pr-4 py-4 bg-white border-0 rounded-2xl text-slate-800 placeholder-gray-400 shadow-sm focus:ring-2 focus:ring-primary focus:outline-none transition-shadow"
-              placeholder="GIAIC ID (optional)"
+              placeholder="Student ID (optional)"
             />
           </div>
 

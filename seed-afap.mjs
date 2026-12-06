@@ -85,7 +85,7 @@ async function main() {
   // 2 — quiz
   const [quiz] = await sb('POST', 'quizzes', {
     title:                  'Agent Foundations And Prompting - Practice',
-    description:            `Practice exam covering Agent Factory fundamentals, the 7 invariants, AI-Native development, and GIAIC curriculum pathways. Each attempt draws 30 random questions from a pool of ${data.questions.length}.`,
+    description:            `Practice exam covering Agent Factory fundamentals, the 7 invariants, AI-Native development, and curriculum pathways. Each attempt draws 30 random questions from a pool of ${data.questions.length}.`,
     category_id:            cat.id,
     difficulty:             'Hard',
     time_per_question:      120,   // 30 × 120 s = 60 min

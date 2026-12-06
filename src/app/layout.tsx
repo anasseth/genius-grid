@@ -4,7 +4,7 @@ import ThemeProvider from '@/components/ThemeProvider'
 
 export const metadata: Metadata = {
   title: 'Genius Grid',
-  description: 'Agent Factory & AI-Native Development Practice Platform',
+  description: 'Quiz and exam practice platform',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
 export const dynamic = 'force-dynamic'
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import QuizEditorClient from './QuizEditorClient'
 
@@ -8,9 +8,13 @@ export default async function QuizEditorPage({ params }: { params: { id: string 
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/admin/login')
+  const { data: me } = await supabase.from('profiles').select('role').eq('id', user.id).single()
+  if (me?.role !== 'admin') redirect('/admin/login')
+  // Service role: the answer key (options.is_correct) is not readable with the user's own key.
+  const admin = createAdminClient()
 
   const [{ data: quiz }, { data: categories }] = await Promise.all([
-    supabase
+    admin
       .from('quizzes')
       .select('*, questions(*, options(*))')
       .eq('id', params.id)

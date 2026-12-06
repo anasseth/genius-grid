@@ -6,6 +6,7 @@ export type PlaybackState = 'IDLE' | 'ACTIVE' | 'SYNCING' | 'COMPLETED'
 
 interface CachedState {
   answers: Record<string, string | null>
+  typedAnswers: Record<string, string>
   currentQIndex: number
   timestamp: number
 }
@@ -20,9 +21,11 @@ interface QuizPlaybackContextValue {
   playbackState: PlaybackState
   currentQIndex: number
   answers: Record<string, string | null>
+  typedAnswers: Record<string, string>
   evaluateResult: EvaluateResult | null
   error: string | null
   selectAnswer: (questionId: string, optionId: string) => void
+  setTypedAnswer: (questionId: string, text: string) => void
   advanceQuestion: () => void
   finalize: (attemptId: string, totalQuestions: number) => Promise<EvaluateResult | null>
 }
@@ -63,11 +66,7 @@ function persistState(attemptId: string, state: Omit<CachedState, 'timestamp'>) 
 
 function clearCachedState(attemptId: string) {
   if (typeof window === 'undefined') return
-  try {
-    localStorage.removeItem(getCacheKey(attemptId))
-  } catch {
-    // ignore
-  }
+  try { localStorage.removeItem(getCacheKey(attemptId)) } catch { /* ignore */ }
 }
 
 interface QuizPlaybackProviderProps {
@@ -81,16 +80,17 @@ export function QuizPlaybackProvider({ children, attemptId, totalQuestions }: Qu
 
   const [playbackState, setPlaybackState] = useState<PlaybackState>('IDLE')
   const [currentQIndex, setCurrentQIndex] = useState(0)
-  const [answers, setAnswers] = useState<Record<string, string | null>>({})
+  const [answers, setAnswers]             = useState<Record<string, string | null>>({})
+  const [typedAnswers, setTypedAnswers]   = useState<Record<string, string>>({})
   const [evaluateResult, setEvaluateResult] = useState<EvaluateResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError]                 = useState<string | null>(null)
 
-  // Restore from localStorage on mount
   useEffect(() => {
     cached.current = loadCachedState(attemptId)
     if (cached.current) {
       setCurrentQIndex(cached.current.currentQIndex)
       setAnswers(cached.current.answers)
+      setTypedAnswers(cached.current.typedAnswers ?? {})
     }
     setPlaybackState('ACTIVE')
   }, [attemptId])
@@ -98,18 +98,26 @@ export function QuizPlaybackProvider({ children, attemptId, totalQuestions }: Qu
   const selectAnswer = useCallback((questionId: string, optionId: string) => {
     setAnswers((prev) => {
       const next = { ...prev, [questionId]: optionId }
-      persistState(attemptId, { answers: next, currentQIndex })
+      persistState(attemptId, { answers: next, typedAnswers, currentQIndex })
       return next
     })
-  }, [attemptId, currentQIndex])
+  }, [attemptId, typedAnswers, currentQIndex])
+
+  const setTypedAnswer = useCallback((questionId: string, text: string) => {
+    setTypedAnswers((prev) => {
+      const next = { ...prev, [questionId]: text }
+      persistState(attemptId, { answers, typedAnswers: next, currentQIndex })
+      return next
+    })
+  }, [attemptId, answers, currentQIndex])
 
   const advanceQuestion = useCallback(() => {
     setCurrentQIndex((prev) => {
       const next = Math.min(prev + 1, totalQuestions - 1)
-      persistState(attemptId, { answers, currentQIndex: next })
+      persistState(attemptId, { answers, typedAnswers, currentQIndex: next })
       return next
     })
-  }, [attemptId, answers, totalQuestions])
+  }, [attemptId, answers, typedAnswers, totalQuestions])
 
   const finalize = useCallback(async (aid: string, total: number): Promise<EvaluateResult | null> => {
     setPlaybackState('SYNCING')
@@ -139,7 +147,7 @@ export function QuizPlaybackProvider({ children, attemptId, totalQuestions }: Qu
 
   return (
     <QuizPlaybackContext.Provider
-      value={{ playbackState, currentQIndex, answers, evaluateResult, error, selectAnswer, advanceQuestion, finalize }}
+      value={{ playbackState, currentQIndex, answers, typedAnswers, evaluateResult, error, selectAnswer, setTypedAnswer, advanceQuestion, finalize }}
     >
       {children}
     </QuizPlaybackContext.Provider>

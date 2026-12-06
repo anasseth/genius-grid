@@ -14,12 +14,16 @@ const difficultyStyles = {
   Hard: 'text-red-600 bg-red-50',
 }
 
-export default function QuizCard({ quiz, retakeCount = 0, locked = false, onStart }: QuizCardProps) {
+export function quizStats(quiz: Quiz) {
   const poolSize = quiz.questions?.length ?? 0
   const perAttempt = quiz.questions_per_attempt > 0
     ? Math.min(quiz.questions_per_attempt, poolSize)
     : poolSize
-  const totalTime = Math.ceil((perAttempt * quiz.time_per_question) / 60)
+  return { perAttempt, totalTime: Math.ceil((perAttempt * quiz.time_per_question) / 60) }
+}
+
+export default function QuizCard({ quiz, retakeCount = 0, locked = false, onStart }: QuizCardProps) {
+  const { perAttempt, totalTime } = quizStats(quiz)
   const diff = quiz.difficulty as 'Easy' | 'Medium' | 'Hard'
   const catColor = quiz.category?.color ?? 'bg-pink-100'
   const hasRetakeLimit = quiz.max_retakes > 0
@@ -27,10 +31,16 @@ export default function QuizCard({ quiz, retakeCount = 0, locked = false, onStar
   return (
     <div
       onClick={locked ? undefined : onStart}
-      className={`bg-white dark:bg-slate-800 p-5 rounded-3xl shadow-sm border transition-shadow relative overflow-hidden ${
+      role="button"
+      tabIndex={locked ? -1 : 0}
+      aria-disabled={locked}
+      onKeyDown={(e) => {
+        if (!locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onStart?.() }
+      }}
+      className={`h-full bg-white dark:bg-slate-800 p-5 rounded-3xl shadow-sm border transition-shadow relative overflow-hidden ${
         locked
           ? 'border-gray-100 dark:border-slate-700 opacity-60 cursor-not-allowed'
-          : 'border-gray-50 dark:border-slate-700 cursor-pointer hover:shadow-md active:scale-[0.98]'
+          : 'border-gray-50 dark:border-slate-700 cursor-pointer hover:shadow-md active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary'
       }`}
     >
       {/* Locked overlay label */}
