@@ -20,7 +20,7 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
 // --- args ---
 const args = process.argv.slice(2)
 const filePath = args[0]
-if (!filePath) { console.error('Usage: node scripts/import_quiz.mjs <path-to-json> [--category X] [--time N] [--retakes N] [--draft]'); process.exit(1) }
+if (!filePath) { console.error('Usage: node scripts/import_quiz.mjs <path-to-json> [--category X] [--time N] [--retakes N] [--per-attempt N] [--draft]'); process.exit(1) }
 const getFlag = (name, def) => {
   const i = args.indexOf(name)
   return i >= 0 && args[i + 1] ? args[i + 1] : def
@@ -30,6 +30,7 @@ const timePerQuestion = Number(getFlag('--time', '90'))
 const difficulty = getFlag('--difficulty', 'Medium')
 const maxRetakes = Number(getFlag('--retakes', '0')) // 0 = unlimited
 const isDraft = args.includes('--draft') // import unpublished
+const perAttempt = Number(getFlag('--per-attempt', '0')) // 0 = every question, otherwise a random draw
 
 // --- parsing (matches ImportClient.parseExamJson) ---
 function stripOptionPrefix(opt) {
@@ -91,7 +92,7 @@ async function main() {
 
   const payload = {
     title, description, category_id: categoryId, difficulty,
-    time_per_question: timePerQuestion, questions_per_attempt: 0, max_retakes: maxRetakes,
+    time_per_question: timePerQuestion, questions_per_attempt: perAttempt, max_retakes: maxRetakes,
     is_published: !isDraft, questions,
   }
 
